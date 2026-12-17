@@ -27,8 +27,8 @@
     </div>
 
     <div id="adminPwBox" class="ent-pw-box" hidden>
-      <label class="ent-pw-label" for="adminPwInput">管理员密码验证</label>
-      <input id="adminPwInput" class="ent-pw-input" type="password" placeholder="请输入 .env 中配置的管理员密码…" autocomplete="current-password" />
+      <label class="ent-pw-label" id="pwBoxLabel" for="adminPwInput">管理员密码验证</label>
+      <input id="adminPwInput" class="ent-pw-input" type="password" placeholder="请输入密码…" autocomplete="current-password" />
     </div>
 
     <div id="loginErr" class="ent-err" hidden></div>
@@ -53,10 +53,10 @@
           <button type="button" data-side="t">T</button>
         </div>
         <button type="button" class="wp-pill" data-copy-wp title="复制游戏内刷新指令">!wp</button>
-        <div class="me-chip">
+        <button type="button" class="me-chip me-chip-btn" id="meChipBtn" title="点击设置或修改账号登录密码">
           <span class="ava-r" id="mAva"></span>
           <span><b id="mName"></b><small id="mId"></small></span>
-        </div>
+        </button>
         <button type="button" class="gbtn" id="logout" style="height:36px;padding:0 14px;">退出</button>
       </div>
     </div>
@@ -90,6 +90,7 @@
 
 <!-- ======================= LIGHTBOX MODAL ======================= -->
 <div class="lb-mask" id="lbMask" hidden></div>
+<div class="lb-mask" id="pwMask" hidden></div>
 
 <script src="/js/api.js"></script>
 <script src="/js/wp-core.js"></script>

@@ -21,6 +21,10 @@
   g.WPApi = {
     getPlayers: () => request('/api/players'),
     identify: (account) => request('/api/auth/identify', { method: 'POST', body: { account } }),
+    playerLogin: (steamid, password) => request('/api/auth/player/login', { method: 'POST', body: { steamid, password } }),
+    playerSession: () => request('/api/auth/player/session'),
+    playerLogout: () => request('/api/auth/player/logout', { method: 'POST' }),
+    playerUpdatePassword: (payload) => request('/api/auth/player/password', { method: 'PUT', body: payload }),
     adminLogin: (account, password) => request('/api/auth/admin/login', { method: 'POST', body: { account, password } }),
     adminLogout: () => request('/api/auth/admin/logout', { method: 'POST' }),
     adminSession: () => request('/api/auth/admin/session'),

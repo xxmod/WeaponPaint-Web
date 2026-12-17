@@ -27,9 +27,14 @@ app.use('/api', loadoutRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/', catalogRoutes);
 
-// 静态前端
+// 静态前端（使用协商缓存，更新后刷新即生效）
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-app.use(express.static(PUBLIC_DIR, { maxAge: '1h' }));
+app.use(express.static(PUBLIC_DIR, {
+  etag: true,
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, uptime: process.uptime() });

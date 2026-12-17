@@ -23,7 +23,8 @@
     q: '',
     pageLimit: PAGE_SIZE,
     selectedInput: '',
-    pendingAdminAccount: '',
+    pendingMode: '',         // 'admin' | 'player'
+    pendingAccount: '',
     batchMode: false,
     picked: new Set(),
   };
@@ -50,8 +51,9 @@
     else { el.textContent = ''; el.hidden = true; }
   }
 
-  function resetAdminPwMode() {
-    ui.pendingAdminAccount = '';
+  function resetPwMode() {
+    ui.pendingMode = '';
+    ui.pendingAccount = '';
     $('adminPwBox').hidden = true;
     $('adminPwInput').value = '';
     $('loginGo').textContent = '登录';
@@ -82,7 +84,7 @@
     let html = rows.map((p) => `
       <button type="button" class="dd-opt ${ui.selectedInput === p.steamid ? 'is-sel' : ''}" data-sid="${esc(p.steamid)}">
         ${avatarHtml(p)}
-        <span style="flex:1;min-width:0"><b style="display:block;font-size:14px">${esc(p.name)}</b><small class="mono" style="font-size:11px;color:var(--ink-3)">${esc(p.steamid)}</small></span>
+        <span style="flex:1;min-width:0"><b style="display:block;font-size:14px">${esc(p.name)}${p.hasPassword ? ' <span title="已设置登录密码" style="font-size:12px">🔒</span>' : ''}</b><small class="mono" style="font-size:11px;color:var(--ink-3)">${esc(p.steamid)}</small></span>
         <span style="font-size:11px;font-weight:700;color:var(--brand-deep);background:var(--brand-soft);padding:3px 8px;border-radius:5px">${p.itemCount} 件</span>
       </button>`).join('');
 
@@ -105,9 +107,9 @@
   function selectAccountInput(val, matchedPlayer) {
     ui.selectedInput = val;
     setLoginError('');
-    resetAdminPwMode();
+    resetPwMode();
     if (matchedPlayer) {
-      $('ddBtn').innerHTML = `${avatarHtml(matchedPlayer)}<span style="flex:1;min-width:0"><b style="display:block;font-size:14px">${esc(matchedPlayer.name)}</b><small class="mono" style="font-size:11px;color:var(--ink-3)">${esc(matchedPlayer.steamid)}</small></span><span style="color:var(--ink-3)">▾</span>`;
+      $('ddBtn').innerHTML = `${avatarHtml(matchedPlayer)}<span style="flex:1;min-width:0"><b style="display:block;font-size:14px">${esc(matchedPlayer.name)}${matchedPlayer.hasPassword ? ' 🔒' : ''}</b><small class="mono" style="font-size:11px;color:var(--ink-3)">${esc(matchedPlayer.steamid)}</small></span><span style="color:var(--ink-3)">▾</span>`;
     } else {
       const isSid = /^\d{17}$/.test(val);
       $('ddBtn').innerHTML = `<span class="ava-r" style="background:var(--brand)">${isSid ? 'ID' : '⚙'}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:14px">${esc(val)}</b><small style="font-size:11px;color:var(--ink-3)">${isSid ? 'SteamID64' : '自定义账号'}</small></span><span style="color:var(--ink-3)">▾</span>`;
@@ -170,17 +172,31 @@
     btn.disabled = true;
 
     try {
-      // 若已处于管理员密码输入阶段
-      if (ui.pendingAdminAccount) {
+      // 若已处于密码输入阶段（管理员或已设密码的玩家）
+      if (ui.pendingMode === 'admin') {
         const pw = $('adminPwInput').value;
         if (!pw) {
           setLoginError('请输入管理员密码');
           btn.disabled = false;
           return;
         }
-        await window.WPApi.adminLogin(ui.pendingAdminAccount, pw);
-        resetAdminPwMode();
+        await window.WPApi.adminLogin(ui.pendingAccount, pw);
+        resetPwMode();
         await window.WPAdmin.open();
+        btn.disabled = false;
+        return;
+      }
+
+      if (ui.pendingMode === 'player') {
+        const pw = $('adminPwInput').value;
+        if (!pw) {
+          setLoginError('请输入该账号的登录密码');
+          btn.disabled = false;
+          return;
+        }
+        const res = await window.WPApi.playerLogin(ui.pendingAccount, pw);
+        resetPwMode();
+        await enterPlayerApp(res.player);
         btn.disabled = false;
         return;
       }
@@ -193,7 +209,10 @@
 
       const idRes = await window.WPApi.identify(input);
       if (idRes.mode === 'admin') {
-        ui.pendingAdminAccount = idRes.account;
+        ui.pendingMode = 'admin';
+        ui.pendingAccount = idRes.account;
+        $('pwBoxLabel').textContent = '管理员密码验证';
+        $('adminPwInput').placeholder = '请输入 .env 中配置的管理员密码…';
         $('adminPwBox').hidden = false;
         $('loginGo').textContent = '验证并进入设置页';
         $('adminPwInput').focus();
@@ -201,7 +220,19 @@
         return;
       }
 
-      // 玩家登录
+      if (idRes.mode === 'player_password') {
+        ui.pendingMode = 'player';
+        ui.pendingAccount = idRes.player.steamid;
+        $('pwBoxLabel').textContent = `账号「${idRes.player.name}」已启用密码保护`;
+        $('adminPwInput').placeholder = '请输入登录密码…';
+        $('adminPwBox').hidden = false;
+        $('loginGo').textContent = '验证并登录';
+        $('adminPwInput').focus();
+        btn.disabled = false;
+        return;
+      }
+
+      // 玩家免密登录
       await enterPlayerApp(idRes.player);
     } catch (err) {
       setLoginError(err.message);
@@ -217,13 +248,9 @@
     state.catalogLoaded = true;
   }
 
-  async function enterPlayerApp(player) {
-    await ensureCatalogLoaded();
-    const res = await window.WPApi.getLoadout(player.steamid);
-    state.currentPlayer = player;
-    state.loadout = res.loadout;
-    window.WPCore.mergeExtras(res.extras);
-
+  function updateMeChip() {
+    const player = state.currentPlayer;
+    if (!player) return;
     const avaEl = $('mAva');
     if (player.avatar) {
       avaEl.innerHTML = `<img src="${esc(player.avatar)}" alt="" />`;
@@ -231,8 +258,23 @@
       avaEl.textContent = (player.name || player.steamid)[0].toUpperCase();
     }
     avaEl.style.background = player.avatarColor;
-    $('mName').textContent = player.name;
+    $('mName').textContent = player.hasPassword ? `${player.name} 🔒` : player.name;
     $('mId').textContent = player.steamid;
+  }
+
+  function applySideTheme(side) {
+    if (side === 'ct' || side === 't') document.body.dataset.themeSide = side;
+    else document.body.removeAttribute('data-theme-side');
+  }
+
+  async function enterPlayerApp(player) {
+    await ensureCatalogLoaded();
+    const res = await window.WPApi.getLoadout(player.steamid);
+    state.currentPlayer = player;
+    state.loadout = res.loadout;
+    window.WPCore.mergeExtras(res.extras);
+    updateMeChip();
+    applySideTheme(state.side);
 
     $('login').hidden = true;
     $('adminApp').hidden = true;
@@ -240,14 +282,18 @@
     setView('showcase');
   }
 
-  $('logout').addEventListener('click', () => {
+  $('logout').addEventListener('click', async () => {
+    try { await window.WPApi.playerLogout(); } catch (_) {}
     state.currentPlayer = null;
     state.loadout = null;
     ui.batchMode = false;
     ui.picked.clear();
+    applySideTheme('');
     closeLb();
+    closePwModal();
     $('app').hidden = true;
     $('login').hidden = false;
+    resetPwMode();
     loadPlayers();
     window.scrollTo(0, 0);
   });
@@ -258,9 +304,122 @@
     state.catalogLoaded = false; // 退出设置页后重新拉取最新目录
     $('adminApp').hidden = true;
     $('login').hidden = false;
-    resetAdminPwMode();
+    resetPwMode();
     loadPlayers();
     window.scrollTo(0, 0);
+  });
+
+  /* ==================== PLAYER PASSWORD MODAL ==================== */
+
+  function closePwModal() {
+    $('pwMask').hidden = true;
+    $('pwMask').innerHTML = '';
+    document.body.style.overflow = '';
+  }
+
+  function openPwModal() {
+    const p = state.currentPlayer;
+    if (!p) return;
+    const hasPw = Boolean(p.hasPassword);
+    $('pwMask').hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    $('pwMask').innerHTML = `
+      <div class="pw-card" role="dialog" aria-modal="true">
+        <div class="pw-head">
+          <h3>${hasPw ? '修改或清除登录密码' : '设置账号登录密码'}</h3>
+          <button type="button" class="gbtn" style="height:32px;padding:0 10px" data-pw-close>✕</button>
+        </div>
+        <div class="pw-sub">
+          当前账号：<b>${esc(p.name)}</b>（<span class="mono">${esc(p.steamid)}</span>）。${hasPw
+            ? '已开启密码保护，下次登录需输入密码。修改密码后其他设备将自动退出。'
+            : '设置密码后，下次登录此账号需要输入密码，避免他人误改你的皮肤。'}
+        </div>
+        <form class="admin-form" id="playerPwForm">
+          ${hasPw ? `
+          <div class="ed-field">
+            <span class="ed-label">当前密码</span>
+            <input class="ed-input" type="password" name="currentPassword" placeholder="请输入当前密码" required autocomplete="current-password" />
+          </div>` : ''}
+          <div class="ed-field">
+            <span class="ed-label">${hasPw ? '新密码（4–64 位）' : '登录密码（4–64 位）'}</span>
+            <input class="ed-input" type="password" name="newPassword" placeholder="请输入 4–64 位密码" minlength="4" maxlength="64" autocomplete="new-password" />
+          </div>
+          <div class="ed-field">
+            <span class="ed-label">确认密码</span>
+            <input class="ed-input" type="password" name="confirmPassword" placeholder="请再次输入密码" minlength="4" maxlength="64" autocomplete="new-password" />
+          </div>
+          <div id="pwModalErr" class="ent-err" style="margin-top:0" hidden></div>
+          <div class="pw-acts">
+            ${hasPw ? '<button type="button" class="gbtn gbtn-danger" id="pwClearBtn">清除密码</button>' : ''}
+            <button type="submit" class="gbtn gbtn-brand" id="pwSaveBtn">${hasPw ? '保存新密码' : '设置密码'}</button>
+          </div>
+        </form>
+      </div>`;
+
+    const form = $('playerPwForm');
+    const errEl = $('pwModalErr');
+    const showErr = (msg) => {
+      if (msg) { errEl.textContent = msg; errEl.hidden = false; }
+      else { errEl.textContent = ''; errEl.hidden = true; }
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showErr('');
+      const fd = new FormData(form);
+      const currentPassword = String(fd.get('currentPassword') || '');
+      const newPassword = String(fd.get('newPassword') || '');
+      const confirmPassword = String(fd.get('confirmPassword') || '');
+
+      if (newPassword.length < 4 || newPassword.length > 64) {
+        return showErr('密码长度需在 4 到 64 位之间');
+      }
+      if (newPassword !== confirmPassword) {
+        return showErr('两次输入的密码不一致');
+      }
+
+      const btn = $('pwSaveBtn');
+      btn.disabled = true;
+      try {
+        const res = await window.WPApi.playerUpdatePassword({ currentPassword, newPassword });
+        state.currentPlayer.hasPassword = Boolean(res.hasPassword);
+        updateMeChip();
+        closePwModal();
+        toast(hasPw ? '登录密码已修改' : '登录密码已设置', false);
+      } catch (err) {
+        showErr(err.message);
+        btn.disabled = false;
+      }
+    });
+
+    const clearBtn = $('pwClearBtn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', async () => {
+        showErr('');
+        const fd = new FormData(form);
+        const currentPassword = String(fd.get('currentPassword') || '');
+        if (!currentPassword) {
+          return showErr('清除密码前请先输入当前密码');
+        }
+        clearBtn.disabled = true;
+        try {
+          const res = await window.WPApi.playerUpdatePassword({ currentPassword, clear: true });
+          state.currentPlayer.hasPassword = Boolean(res.hasPassword);
+          updateMeChip();
+          closePwModal();
+          toast('已清除密码，下次可免密登录', false);
+        } catch (err) {
+          showErr(err.message);
+          clearBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  $('meChipBtn').addEventListener('click', openPwModal);
+  $('pwMask').addEventListener('click', (e) => {
+    if (e.target === $('pwMask') || e.target.closest('[data-pw-close]')) closePwModal();
   });
 
   /* ==================== GLOBAL CONTROLS ==================== */
@@ -269,6 +428,7 @@
   document.querySelectorAll('[data-side]').forEach((b) => b.addEventListener('click', () => {
     state.side = b.dataset.side;
     document.querySelectorAll('[data-side]').forEach((x) => x.classList.toggle('is-on', x.dataset.side === state.side));
+    applySideTheme(state.side);
     ui.pageLimit = PAGE_SIZE;
     ui.batchMode = false;
     ui.picked.clear();
@@ -845,7 +1005,10 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && lb && !document.querySelector('.wp-picker')) closeLb();
+    if (e.key === 'Escape') {
+      if (!$('pwMask').hidden) { closePwModal(); return; }
+      if (lb && !document.querySelector('.wp-picker')) closeLb();
+    }
   });
 
   function render() {
@@ -862,6 +1025,15 @@
         return;
       }
     } catch (_) {}
+
+    try {
+      const pSess = await window.WPApi.playerSession();
+      if (pSess && pSess.authenticated && pSess.player) {
+        await enterPlayerApp(pSess.player);
+        return;
+      }
+    } catch (_) {}
+
     loadPlayers();
   })();
 })();

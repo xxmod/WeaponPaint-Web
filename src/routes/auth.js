@@ -4,6 +4,14 @@ const express = require('express');
 const { listPlayers, isValidSteamId } = require('../db/repository');
 const { resolveProfiles } = require('../services/steam');
 const {
+  hasPassword,
+  verifyPassword,
+  setPassword,
+  clearPassword,
+  signPlayerCookie,
+  verifyPlayerCookie,
+} = require('../services/playerAuth');
+const {
   COOKIE_NAME,
   SESSION_TTL_MS,
   createAdminSession,
@@ -14,6 +22,17 @@ const {
 } = require('../middleware/adminAuth');
 
 const router = express.Router();
+const PLAYER_COOKIE_NAME = 'wp_player_sid';
+const PLAYER_COOKIE_TTL_MS = 400 * 24 * 60 * 60 * 1000; // 400 天
+
+function setPlayerCookie(res, steamid) {
+  res.cookie(PLAYER_COOKIE_NAME, signPlayerCookie(steamid), {
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: PLAYER_COOKIE_TTL_MS,
+    path: '/',
+  });
+}
 
 // 获取已有玩家列表（若数据库暂未配置/不可达，仍优雅返回空列表以便管理员登录配置）
 router.get('/players', async (req, res) => {
@@ -28,6 +47,7 @@ router.get('/players', async (req, res) => {
         name: prof.name || p.steamid,
         avatar: prof.avatar || '',
         avatarColor: prof.avatarColor || '#0D9488',
+        hasPassword: hasPassword(p.steamid),
       };
     });
     res.json({ players, dbError: null });
@@ -60,15 +80,107 @@ router.post('/auth/identify', async (req, res) => {
 
   const profiles = await resolveProfiles([input]);
   const prof = profiles[input];
+  const protectedAcc = hasPassword(input);
+  const playerObj = {
+    steamid: input,
+    name: (prof && prof.name) || input,
+    avatar: (prof && prof.avatar) || '',
+    avatarColor: (prof && prof.avatarColor) || '#0D9488',
+    hasPassword: protectedAcc,
+  };
+
+  if (protectedAcc) {
+    return res.json({
+      mode: 'player_password',
+      requirePassword: true,
+      player: playerObj,
+    });
+  }
+
+  setPlayerCookie(res, input);
   return res.json({
     mode: 'player',
+    player: playerObj,
+  });
+});
+
+// 玩家密码登录
+router.post('/auth/player/login', async (req, res) => {
+  const sid = String((req.body && req.body.steamid) || '').trim();
+  const password = String((req.body && req.body.password) || '');
+  if (!isValidSteamId(sid)) {
+    return res.status(400).json({ error: '无效的 SteamID64' });
+  }
+  if (hasPassword(sid) && !verifyPassword(sid, password)) {
+    return res.status(401).json({ error: '登录密码错误' });
+  }
+  const profiles = await resolveProfiles([sid]);
+  const prof = profiles[sid];
+  setPlayerCookie(res, sid);
+  return res.json({
+    ok: true,
     player: {
-      steamid: input,
-      name: (prof && prof.name) || input,
+      steamid: sid,
+      name: (prof && prof.name) || sid,
       avatar: (prof && prof.avatar) || '',
       avatarColor: (prof && prof.avatarColor) || '#0D9488',
+      hasPassword: hasPassword(sid),
     },
   });
+});
+
+// 读取已记忆的玩家 Cookie 会话
+router.get('/auth/player/session', async (req, res) => {
+  const sid = verifyPlayerCookie(req.cookies && req.cookies[PLAYER_COOKIE_NAME]);
+  if (!sid) {
+    return res.json({ authenticated: false });
+  }
+  const profiles = await resolveProfiles([sid]);
+  const prof = profiles[sid];
+  // 顺便刷新为最新签名 Cookie（兼容旧版未签名 Cookie 平滑升级）
+  setPlayerCookie(res, sid);
+  return res.json({
+    authenticated: true,
+    player: {
+      steamid: sid,
+      name: (prof && prof.name) || sid,
+      avatar: (prof && prof.avatar) || '',
+      avatarColor: (prof && prof.avatarColor) || '#0D9488',
+      hasPassword: hasPassword(sid),
+    },
+  });
+});
+
+// 设置 / 修改 / 清除当前已登录玩家的密码
+router.put('/auth/player/password', (req, res) => {
+  const sid = verifyPlayerCookie(req.cookies && req.cookies[PLAYER_COOKIE_NAME]);
+  if (!sid) {
+    return res.status(401).json({ error: '请先登录玩家账号' });
+  }
+  const { currentPassword, newPassword, clear } = req.body || {};
+  const alreadySet = hasPassword(sid);
+
+  if (alreadySet && !verifyPassword(sid, currentPassword || '')) {
+    return res.status(400).json({ error: '当前密码不正确' });
+  }
+
+  try {
+    if (clear) {
+      clearPassword(sid);
+    } else {
+      setPassword(sid, newPassword);
+    }
+    setPlayerCookie(res, sid);
+    return res.json({ ok: true, hasPassword: hasPassword(sid) });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+// 玩家退出并清除记忆 Cookie
+router.post('/auth/player/logout', (req, res) => {
+  res.clearCookie(PLAYER_COOKIE_NAME, { path: '/' });
+  res.json({ ok: true });
 });
 
 // 管理员密码校验登录

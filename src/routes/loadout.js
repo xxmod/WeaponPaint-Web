@@ -14,6 +14,7 @@ const {
   batchCopyItems,
 } = require('../db/repository');
 const { getStickersByIds, getKeychainsByIds } = require('../services/catalog');
+const { hasPassword, verifyPlayerCookie } = require('../services/playerAuth');
 
 const router = express.Router();
 
@@ -46,6 +47,12 @@ function collectEquippedExtras(loadout) {
 router.param('steamid', (req, res, next, val) => {
   if (!isValidSteamId(val)) {
     return res.status(400).json({ error: '无效的 SteamID64' });
+  }
+  if (hasPassword(val)) {
+    const authedSid = verifyPlayerCookie(req.cookies && req.cookies.wp_player_sid);
+    if (authedSid !== String(val).trim()) {
+      return res.status(401).json({ error: '该账号已设置密码，请先验证登录后操作' });
+    }
   }
   return next();
 });
