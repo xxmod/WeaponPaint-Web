@@ -19,7 +19,7 @@
     cat: 'weapons',
     sub: 'all',
     weapon: 'all',
-    rarity: 'all',
+    rarities: new Set(),
     q: '',
     pageLimit: PAGE_SIZE,
     selectedInput: '',
@@ -510,7 +510,7 @@
       if (f.category && f.category !== 'all' && catOf(e) !== f.category) return false;
       if (f.sub && f.sub !== 'all' && (e.kind !== 'skin' || e.item.subcategory !== f.sub)) return false;
       if (f.weapon && f.weapon !== 'all' && (e.kind !== 'skin' || String(e.item.weaponDefindex) !== String(f.weapon))) return false;
-      if (f.rarity && f.rarity !== 'all' && e.item.rarity !== f.rarity) return false;
+      if (f.rarities && f.rarities.size > 0 && !f.rarities.has(e.item.rarity)) return false;
       if (f.q && !H.matchesQuery(e.item, f.q)) return false;
       return true;
     });
@@ -601,6 +601,41 @@
       </button>`;
   }
 
+  function emptyWeaponCard(w, batchMode) {
+    const subObj = (D().subcategories || []).find((x) => x.id === w.subcategory);
+    const subLabel = subObj ? subObj.nameZh : '枪械';
+    if (batchMode) {
+      return `
+        <button type="button" class="art-card art-card-empty is-batch-dim" disabled>
+          <span class="art-stage">
+            <span class="art-empty-en">${esc(w.nameEn)}</span>
+            <span class="art-empty-tip">未配置</span>
+          </span>
+          <span class="art-caption">
+            <span style="min-width:0">
+              <span class="art-weapon" style="display:block">${esc(subLabel)}</span>
+              <span class="art-title" style="display:block">${esc(w.nameZh)}</span>
+            </span>
+            <span class="art-float" style="color:var(--ink-3)">未配置</span>
+          </span>
+        </button>`;
+    }
+    return `
+      <button type="button" class="art-card art-card-empty" data-goto-weapon="${w.defindex}" data-goto-sub="${esc(w.subcategory)}">
+        <span class="art-stage">
+          <span class="art-empty-en">${esc(w.nameEn)}</span>
+          <span class="art-empty-tip">+ 点击挑选皮肤</span>
+        </span>
+        <span class="art-caption">
+          <span style="min-width:0">
+            <span class="art-weapon" style="display:block">${esc(subLabel)}</span>
+            <span class="art-title" style="display:block">${esc(w.nameZh)}</span>
+          </span>
+          <span class="art-float" style="color:var(--ink-3)">未配置</span>
+        </span>
+      </button>`;
+  }
+
   function unsyncedBannerHtml() {
     if (D().synced) return '';
     return `<div class="notice-banner">
@@ -613,7 +648,18 @@
   function renderShowcase() {
     const lo = loadoutSummary();
     const other = otherSide().toUpperCase();
-    const ownedSkins = ownedEntries().filter((e) => e.kind === 'skin');
+    const s = sideData();
+    const allWeapons = weaponsFor('weapons', 'all');
+    let configuredWeapons = 0;
+    const weaponCardsHtml = allWeapons.map((w) => {
+      const cfg = s.skins && s.skins[w.defindex];
+      const skin = cfg ? H.findSkin(cfg.weaponDefindex, cfg.paintId) : null;
+      if (skin) {
+        configuredWeapons++;
+        return artCard({ kind: 'skin', item: skin, cfg, isEq: true }, ui.batchMode);
+      }
+      return emptyWeaponCard(w, ui.batchMode);
+    }).join('');
     const allKeys = allOwnedPickKeys();
     const totalOwned = allKeys.length;
     if (!totalOwned && ui.batchMode) {
@@ -695,10 +741,10 @@
       </div>
 
       <div class="sec-label">
-        <span>已配置武器皮肤（${ownedSkins.length}）</span>
+        <span>武器皮肤（已配置 ${configuredWeapons} / ${allWeapons.length}）</span>
       </div>
       <div class="gal-grid">
-        ${ownedSkins.length ? ownedSkins.map((e) => artCard(e, ui.batchMode)).join('') : '<div style="grid-column:1/-1;padding:64px;text-align:center;border-radius:10px;background:var(--plinth);color:var(--ink-2)">仓库暂无皮肤，去「市场」挑选</div>'}
+        ${weaponCardsHtml || '<div style="grid-column:1/-1;padding:64px;text-align:center;border-radius:10px;background:var(--plinth);color:var(--ink-2)">暂无武器数据，请先同步 CS2 目录</div>'}
       </div>`;
   }
 
@@ -726,7 +772,10 @@
           ${ui.cat === 'weapons' ? D().subcategories.map((s) => `<button type="button" class="fpill ${ui.sub === s.id ? 'sub-on' : ''}" data-sub="${s.id}">${s.nameZh}</button>`).join('') : ''}
         </div>
         <div class="filter-pills">
-          ${rList.map((r) => `<button type="button" class="fpill ${ui.rarity === r.id ? 'sub-on' : ''}" style="height:32px;font-size:12px" data-rar="${r.id}">${r.id === 'all' ? '' : `<i style="width:8px;height:8px;border-radius:99px;background:${r.color}"></i>`}${r.nameZh}</button>`).join('')}
+          ${rList.map((r) => {
+            const on = r.id === 'all' ? ui.rarities.size === 0 : ui.rarities.has(r.id);
+            return `<button type="button" class="fpill ${on ? 'sub-on' : ''}" style="height:32px;font-size:12px" data-rar="${r.id}">${r.id === 'all' ? '' : `<i style="width:8px;height:8px;border-radius:99px;background:${r.color}"></i>`}${r.nameZh}</button>`;
+          }).join('')}
         </div>
       </div>
 
@@ -745,7 +794,7 @@
       category: ui.cat,
       sub: ui.cat === 'weapons' ? ui.sub : 'all',
       weapon: ui.weapon,
-      rarity: ui.rarity,
+      rarities: ui.rarities,
       q: ui.q,
     });
     const shown = list.slice(0, ui.pageLimit);
@@ -829,7 +878,8 @@
       return;
     }
     if ((el = t('[data-open]'))) return openLb(el.dataset.open);
-    if ((el = t('[data-goto-cat]'))) return setView('hall', { cat: el.dataset.gotoCat, sub: 'all', weapon: 'all', q: '', rarity: 'all' });
+    if ((el = t('[data-goto-weapon]'))) return setView('hall', { cat: 'weapons', sub: el.dataset.gotoSub || 'all', weapon: String(el.dataset.gotoWeapon), q: '', rarities: new Set() });
+    if ((el = t('[data-goto-cat]'))) return setView('hall', { cat: el.dataset.gotoCat, sub: 'all', weapon: 'all', q: '', rarities: new Set() });
     if ((el = t('[data-load-more]'))) { ui.pageLimit += PAGE_SIZE; return renderHallGrid(); }
     if ((el = t('[data-sync]'))) {
       el.disabled = true;
@@ -847,7 +897,14 @@
     }
     if ((el = t('[data-cat]'))) { ui.cat = el.dataset.cat; ui.sub = 'all'; ui.weapon = 'all'; ui.pageLimit = PAGE_SIZE; return render(); }
     if ((el = t('[data-sub]'))) { ui.sub = el.dataset.sub; ui.weapon = 'all'; ui.pageLimit = PAGE_SIZE; return render(); }
-    if ((el = t('[data-rar]'))) { ui.rarity = el.dataset.rar; ui.pageLimit = PAGE_SIZE; return render(); }
+    if ((el = t('[data-rar]'))) {
+      const id = el.dataset.rar;
+      if (id === 'all') ui.rarities.clear();
+      else if (ui.rarities.has(id)) ui.rarities.delete(id);
+      else ui.rarities.add(id);
+      ui.pageLimit = PAGE_SIZE;
+      return render();
+    }
   });
 
   /* ==================== LIGHTBOX MODAL ==================== */

@@ -134,6 +134,7 @@ img { display: block; max-width: 100%; }
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
 .logo-g { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: -0.02em; white-space: nowrap; }
+.logo-short { display: none; }
 .logo-dot { width: 12px; height: 12px; border-radius: 99px; background: var(--brand); }
 
 .nav-seg {
@@ -239,6 +240,17 @@ img { display: block; max-width: 100%; }
 .plinth .sel-check { top: 14px; left: auto; right: 14px; }
 .is-picked .sel-check { background: var(--brand); border-color: var(--brand); color: #FFFFFF; }
 .art-card.is-picked .art-stage { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-ring); }
+.art-card-empty .art-stage {
+  background: var(--plinth); border: 1.5px dashed var(--line);
+  flex-direction: column; gap: 6px; color: var(--ink-3);
+}
+.art-card-empty:hover:not(:disabled) .art-stage {
+  border-color: var(--brand); background: #FFFFFF; color: var(--brand-deep);
+}
+.art-card-empty.is-batch-dim { opacity: .42; cursor: default; }
+.art-card-empty.is-batch-dim:hover .art-stage { transform: none; box-shadow: none; border-color: var(--line); }
+.art-empty-en { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink-2); }
+.art-empty-tip { font-size: 12px; font-weight: 600; }
 .plinth-k { font-size: 11px; font-weight: 700; color: var(--brand-deep); letter-spacing: 0.06em; }
 .plinth-art { height: 144px; display: flex; align-items: center; justify-content: center; }
 .plinth-art img { max-height: 136px; max-width: 96%; object-fit: contain; filter: drop-shadow(0 16px 20px rgba(24,24,27,.14)); }
@@ -507,6 +519,8 @@ img { display: block; max-width: 100%; }
 }
 @media (max-width: 780px) {
   .nav-in { padding: 0 12px; height: 60px; }
+  .logo-full { display: none; }
+  .logo-short { display: inline; }
   .nav-seg, .me-chip small, .me-chip b { display: none; }
   .me-chip { padding: 3px; }
   .gal-wrap, .admin-wrap { padding: 18px 14px 96px; }
@@ -519,17 +533,18 @@ img { display: block; max-width: 100%; }
   .lb-left { padding: 20px; }
   .lb-meta h2 { font-size: 24px; }
   .mb-pill-nav {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px;
-    position: fixed; left: 16px; right: 16px; bottom: 12px; z-index: 40;
-    background: #FFFFFF; border: 1.5px solid var(--line); border-radius: 10px;
-    box-shadow: 0 12px 28px rgba(24, 24, 27, 0.14);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: #FFFFFF; border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 16px rgba(24, 24, 27, 0.05);
   }
   .mb-pill-nav button {
-    height: 44px; border: 0; border-radius: 6px; background: transparent;
+    height: 44px; border: 0; border-radius: 8px; background: transparent;
     font-size: 13px; font-weight: 800; color: var(--ink-2);
   }
   .mb-pill-nav button.is-on { background: var(--brand); color: #FFFFFF; }
-  .wp-toast { bottom: 84px; }
+  .wp-toast { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
   .admin-row2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
