@@ -1,0 +1,10 @@
+node_modules
+.env
+.git
+.github
+data
+prototypes
+*.sql
+*.log
+.DS_Store
+Thumbs.db

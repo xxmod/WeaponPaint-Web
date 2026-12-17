@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CS2 WeaponPaints</title>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+
+<!-- ======================= LOGIN WINDOW ======================= -->
+<section id="login" class="entrance">
+  <div class="ent-card">
+    <div class="ent-logo"><span class="logo-dot"></span><span>WeaponPaints</span></div>
+    <h1 class="ent-title">选择玩家账户登录</h1>
+    <div id="loginDbWarn" class="ent-warn" hidden></div>
+
+    <div class="dd" id="dd">
+      <button type="button" class="dd-trigger" id="ddBtn">
+        <span class="dd-ph">点击选择或输入 SteamID64 / 玩家昵称</span>
+        <span style="color:var(--ink-3)">▾</span>
+      </button>
+      <div class="dd-menu" id="ddMenu" hidden>
+        <input class="dd-search" id="ddSearch" placeholder="搜索昵称，或直接输入 SteamID64 / 账号…" autocomplete="off" />
+        <div class="dd-list" id="ddList"></div>
+      </div>
+    </div>
+
+    <div id="adminPwBox" class="ent-pw-box" hidden>
+      <label class="ent-pw-label" for="adminPwInput">管理员密码验证</label>
+      <input id="adminPwInput" class="ent-pw-input" type="password" placeholder="请输入 .env 中配置的管理员密码…" autocomplete="current-password" />
+    </div>
+
+    <div id="loginErr" class="ent-err" hidden></div>
+    <button type="button" class="ent-go" id="loginGo" disabled>登录</button>
+  </div>
+</section>
+
+<!-- ======================= PLAYER APP ======================= -->
+<section id="app" hidden>
+  <header class="nav-bar">
+    <div class="nav-in">
+      <div class="logo-g"><span class="logo-dot"></span><span>WeaponPaints</span></div>
+
+      <div class="nav-seg">
+        <button type="button" class="is-on" data-view="showcase">仓库</button>
+        <button type="button" data-view="hall">市场</button>
+      </div>
+
+      <div class="nav-right">
+        <div class="side-pill">
+          <button type="button" class="is-on" data-side="ct">CT</button>
+          <button type="button" data-side="t">T</button>
+        </div>
+        <button type="button" class="wp-pill" data-copy-wp title="复制游戏内刷新指令">!wp</button>
+        <div class="me-chip">
+          <span class="ava-r" id="mAva"></span>
+          <span><b id="mName"></b><small id="mId"></small></span>
+        </div>
+        <button type="button" class="gbtn" id="logout" style="height:36px;padding:0 14px;">退出</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="gal-wrap" id="view"></main>
+
+  <nav class="mb-pill-nav">
+    <button type="button" class="is-on" data-view="showcase">仓库</button>
+    <button type="button" data-view="hall">市场</button>
+  </nav>
+</section>
+
+<!-- ======================= ADMIN SETTINGS APP ======================= -->
+<section id="adminApp" hidden>
+  <header class="nav-bar">
+    <div class="nav-in">
+      <div class="logo-g"><span class="logo-dot"></span><span>WeaponPaints · 系统设置</span></div>
+      <div class="nav-right">
+        <div class="me-chip">
+          <span class="ava-r" style="background:var(--brand)">A</span>
+          <span><b id="adminAccountLabel">admin</b><small>管理员控制台</small></span>
+        </div>
+        <button type="button" class="gbtn" id="adminLogout" style="height:36px;padding:0 14px;">退出登录</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-wrap" id="adminView"></main>
+</section>
+
+<!-- ======================= LIGHTBOX MODAL ======================= -->
+<div class="lb-mask" id="lbMask" hidden></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/wp-core.js"></script>
+<script src="/js/admin.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

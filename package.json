@@ -1,0 +1,23 @@
+{
+  "name": "weaponpaint-web",
+  "version": "1.0.0",
+  "description": "CS2 WeaponPaints Web Manager (Node.js + MySQL)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "sync": "node src/scripts/sync-cli.js",
+    "sync:all": "node src/scripts/sync-cli.js --all-stickers"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mysql2": "^3.11.5",
+    "node-cron": "^3.0.3",
+    "undici": "^7.5.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
