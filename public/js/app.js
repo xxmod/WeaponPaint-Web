@@ -27,6 +27,7 @@
     pendingAccount: '',
     batchMode: false,
     picked: new Set(),
+    weaponFilter: 'all',     // 'all' | 'configured' | 'unconfigured'
   };
 
   const D = () => window.WPCore.D;
@@ -650,16 +651,28 @@
     const other = otherSide().toUpperCase();
     const s = sideData();
     const allWeapons = weaponsFor('weapons', 'all');
-    let configuredWeapons = 0;
-    const weaponCardsHtml = allWeapons.map((w) => {
+    const weaponEntries = allWeapons.map((w) => {
       const cfg = s.skins && s.skins[w.defindex];
       const skin = cfg ? H.findSkin(cfg.weaponDefindex, cfg.paintId) : null;
-      if (skin) {
-        configuredWeapons++;
-        return artCard({ kind: 'skin', item: skin, cfg, isEq: true }, ui.batchMode);
-      }
-      return emptyWeaponCard(w, ui.batchMode);
-    }).join('');
+      return { weapon: w, cfg, skin, configured: Boolean(skin) };
+    });
+    const configuredWeapons = weaponEntries.filter((x) => x.configured).length;
+    const unconfiguredWeapons = weaponEntries.length - configuredWeapons;
+    const filteredWeapons = weaponEntries.filter((x) => {
+      if (ui.weaponFilter === 'configured') return x.configured;
+      if (ui.weaponFilter === 'unconfigured') return !x.configured;
+      return true;
+    });
+    const weaponCardsHtml = filteredWeapons.map((x) =>
+      x.configured
+        ? artCard({ kind: 'skin', item: x.skin, cfg: x.cfg, isEq: true }, ui.batchMode)
+        : emptyWeaponCard(x.weapon, ui.batchMode)
+    ).join('');
+    const emptyWeaponMsg = !allWeapons.length
+      ? '暂无武器数据，请先同步 CS2 目录'
+      : (ui.weaponFilter === 'configured'
+        ? '当前阵营暂无已配置武器皮肤，切换「未配置」或前往市场挑选'
+        : '太棒了，当前阵营所有可配置武器均已配置皮肤');
     const allKeys = allOwnedPickKeys();
     const totalOwned = allKeys.length;
     if (!totalOwned && ui.batchMode) {
@@ -742,9 +755,14 @@
 
       <div class="sec-label">
         <span>武器皮肤（已配置 ${configuredWeapons} / ${allWeapons.length}）</span>
+        <div class="sec-seg" role="tablist" aria-label="武器配置状态筛选">
+          <button type="button" class="${ui.weaponFilter === 'all' ? 'is-on' : ''}" data-wf="all">全部 (${allWeapons.length})</button>
+          <button type="button" class="${ui.weaponFilter === 'configured' ? 'is-on' : ''}" data-wf="configured">已配置 (${configuredWeapons})</button>
+          <button type="button" class="${ui.weaponFilter === 'unconfigured' ? 'is-on' : ''}" data-wf="unconfigured">未配置 (${unconfiguredWeapons})</button>
+        </div>
       </div>
       <div class="gal-grid">
-        ${weaponCardsHtml || '<div style="grid-column:1/-1;padding:64px;text-align:center;border-radius:10px;background:var(--plinth);color:var(--ink-2)">暂无武器数据，请先同步 CS2 目录</div>'}
+        ${weaponCardsHtml || `<div style="grid-column:1/-1;padding:64px;text-align:center;border-radius:10px;background:var(--plinth);color:var(--ink-2)">${emptyWeaponMsg}</div>`}
       </div>`;
   }
 
@@ -877,6 +895,7 @@
       }
       return;
     }
+    if ((el = t('[data-wf]'))) { ui.weaponFilter = el.dataset.wf; return render(); }
     if ((el = t('[data-open]'))) return openLb(el.dataset.open);
     if ((el = t('[data-goto-weapon]'))) return setView('hall', { cat: 'weapons', sub: el.dataset.gotoSub || 'all', weapon: String(el.dataset.gotoWeapon), q: '', rarities: new Set() });
     if ((el = t('[data-goto-cat]'))) return setView('hall', { cat: el.dataset.gotoCat, sub: 'all', weapon: 'all', q: '', rarities: new Set() });

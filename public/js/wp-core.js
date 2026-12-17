@@ -371,7 +371,7 @@
             <div class="ed-detail-top">
               <span class="ed-detail-img"><img src="${esc(so.image)}" alt="" /></span>
               <div class="ed-detail-meta"><div class="ed-detail-name">${esc(so.nameZh)}</div><div class="ed-hint">槽位 ${ui.slot + 1} · ${esc(so.nameEn)}</div></div>
-              <div class="ed-inline"><button type="button" class="ed-btn sm" data-act="st-change">更换</button><button type="button" class="ed-btn sm danger" data-act="st-remove">移除</button></div>
+              <div class="ed-inline"><button type="button" class="ed-btn sm" data-act="st-quad-cur" title="将此贴纸填满 1–4 号槽">四连</button><button type="button" class="ed-btn sm" data-act="st-change">更换</button><button type="button" class="ed-btn sm danger" data-act="st-remove">移除</button></div>
             </div>
             <div class="ed-row"><span class="ed-label">刮痕 <b class="ed-mono" data-stwear>${Number(st.wear).toFixed(2)}</b></span><input class="ed-range" type="range" min="0" max="1" step="0.01" value="${st.wear}" data-f="st-wear" /></div>
             <button type="button" class="ed-fold" data-act="st-adv">高级参数：位置 / 缩放 / 旋转<span>${ui.adv ? '收起 ▲' : '展开 ▼'}</span></button>
@@ -381,7 +381,15 @@
       }
       return `
         <section class="ed-sec">
-          <div class="ed-head"><span class="ed-no">${no()}</span><span class="ed-title">贴纸 Stickers</span><span class="ed-aside ed-muted">${filled} / 5</span></div>
+          <div class="ed-head">
+            <span class="ed-no">${no()}</span>
+            <span class="ed-title">贴纸 Stickers</span>
+            <span class="ed-muted" style="font-size:12px;font-weight:700">${filled} / 5</span>
+            <span class="ed-aside ed-inline">
+              <button type="button" class="ed-btn sm" data-act="st-quad" title="选择一张贴纸并一键填满 1–4 号槽">一键四连</button>
+              ${filled > 0 ? '<button type="button" class="ed-btn sm danger" data-act="st-clear-all">一键清空</button>' : ''}
+            </span>
+          </div>
           <div class="ed-slots">${slots}</div>
           ${detail}
         </section>`;
@@ -456,6 +464,32 @@
         case 'st-toggle': cfg.stattrak = !cfg.stattrak; render(); break;
         case 'st-change': pickSticker(ui.slot); break;
         case 'st-remove': cfg.stickers[ui.slot] = emptySticker(); ui.slot = -1; render(); break;
+        case 'st-quad-cur': {
+          const cur = ui.slot >= 0 ? cfg.stickers[ui.slot] : null;
+          if (cur && cur.id) {
+            for (let i = 0; i < 4; i++) {
+              cfg.stickers[i] = { id: cur.id, schema: cur.schema || 0, x: 0, y: 0, wear: cur.wear || 0, scale: cur.scale || 1, rotation: 0 };
+            }
+            render();
+          }
+          break;
+        }
+        case 'st-quad':
+          openPicker('sticker', (id) => {
+            for (let i = 0; i < 4; i++) {
+              cfg.stickers[i] = Object.assign(emptySticker(), { id });
+            }
+            ui.slot = 0;
+            ui.adv = false;
+            render();
+          });
+          break;
+        case 'st-clear-all':
+          cfg.stickers = emptyStickers();
+          ui.slot = -1;
+          ui.adv = false;
+          render();
+          break;
         case 'st-adv': ui.adv = !ui.adv; render(); break;
         case 'kc-pick': openPicker('keychain', (id) => { cfg.keychain = Object.assign({ x: 0, y: 0, z: 0, seed: 0 }, cfg.keychain, { id }); render(); }); break;
         case 'kc-remove': cfg.keychain = emptyKeychain(); ui.kcAdv = false; render(); break;

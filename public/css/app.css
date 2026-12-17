@@ -282,8 +282,19 @@ img { display: block; max-width: 100%; }
 /* Artwork-First Showcase Cards */
 .sec-label {
   font-size: 13px; font-weight: 800; color: var(--ink-2); margin-bottom: 16px;
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
 }
+.sec-seg {
+  display: inline-flex; padding: 3px; gap: 3px; border-radius: 8px;
+  background: var(--plinth); border: 1px solid var(--line);
+}
+.sec-seg button {
+  height: 28px; padding: 0 12px; border: 0; border-radius: 5px;
+  background: transparent; font-size: 12px; font-weight: 700; color: var(--ink-2);
+  white-space: nowrap;
+}
+.sec-seg button:hover { color: var(--ink); }
+.sec-seg button.is-on { background: var(--brand); color: #FFFFFF; }
 .gal-grid {
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 36px 28px;
 }
